@@ -1,0 +1,84 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<style>td{padding:4px;max-width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+input{width:100px} aside{position:fixed;inset:5%;background:white;padding:20px} textarea{display:block;width:400px;height:200px}body{font:14px sans-serif}</style>
+<body><button onclick="bad()">Apply</button><button onclick="addRow()">Add Version Row</button>
+<table><tbody id="grid"></tbody></table><div id="holder"></div>
+<script>
+let data=JSON.parse(localStorage.rows||'[]'), working, index
+const bad=()=>{localStorage.bad='1';throw Error('wrong click')};
+function asRadzen(row){
+ if (!localStorage.radzen) return;
+ for (const [index,cell] of [...row.cells].entries()) {
+  if (index<7) continue
+  if(index>=8) for(const btn of cell.querySelectorAll("button")){
+   const key=btn.querySelector('.fa-pencil')?'edit':btn.querySelector('.fa-save')?'save':btn.textContent==='X'?'cancel':btn.textContent==='delete'?'delete':'';
+   if(!key)continue
+   btn.className="rz-button rz-button-md rz-variant-filled rz-primary rz-shade-default rz-button-icon-only"
+   btn.type="button"
+   btn.innerHTML='<span class="rz-button-box"><i class="notranslate rz-button-icon-left rzi">'+key+'</i></span>'
+  }
+  if(!cell.querySelector('.rz-cell-data'))cell.innerHTML='<span class="rz-cell-data">'+cell.innerHTML+'</span>'
+ }
+}
+function show(){
+ grid.replaceChildren()
+ data.forEach((item,n)=>{
+  let r=grid.insertRow()
+  r.insertCell().textContent='□'
+  item.slice(0,6).forEach(value=>r.insertCell().textContent=value)
+  r.insertCell().innerHTML='<button>Json View</button>'
+  r.insertCell().innerHTML='<button onclick="edit('+n+')"><i class="fa fa-pencil">✐</i></button>'
+  r.insertCell().innerHTML='<button onclick="bad()">delete</button>'
+  r.insertCell().innerHTML='<button onclick="bad()">TEST</button>'
+  asRadzen(r)
+ })
+}
+function addRow(){data.unshift(['sample_app','','1.10.2','','','','{}']);show();edit(0,true)}
+function edit(n,fresh=false){
+ index=n;working=data[n].slice()
+ let row=grid.rows[n]
+ for(let j=fresh?1:3;j<=5;j++){
+  let box=document.createElement('input')
+  box.value=working[j];box.oninput=()=>working[j]=box.value
+  row.cells[j+1].replaceChildren(box)
+ }
+ row.cells[7].innerHTML='<button onclick="editor()">Json View&amp;Edit</button>'
+ row.cells[8].innerHTML='<button onclick="reason()"><i class="fa fa-save">Save</i></button><button onclick="bad()">X</button>'
+ asRadzen(row)
+}
+function editor(){
+ holder.innerHTML='<aside><h3>Json Editor</h3><textarea id="jsonBox"></textarea><button onclick="validateIt()">유효성체크</button><button disabled id="firstApply" onclick="done()">Apply</button></aside>'
+ jsonBox.value=working[6]
+}
+function validateIt(){JSON.parse(jsonBox.value); if(localStorage.mode!=='invalid')firstApply.disabled=false}
+function done(){working[6]=jsonBox.value;holder.innerHTML=''}
+function reason(){
+ holder.innerHTML='<aside><h3>Version</h3><table><thead><tr class="dx-header-row"><td>Field</td><td>Before</td><td>After</td></tr></thead><tbody id="comparison"></tbody></table><fieldset><legend>Edit Reason &amp; Apply</legend><div class="dx-dropdowneditor"><input readonly value="TEST"></div><input id="why"><button onclick="save()"><span>Apply</span></button></fieldset></aside>'
+ if(localStorage.radzen){
+  document.querySelector('.dx-dropdowneditor').outerHTML='<div class="rz-dropdown"><input type="text"><span class="rz-dropdown-label">TEST</span></div>'
+  document.querySelector('fieldset button').innerHTML='<i class="rzi">check</i><span>Apply</span>'
+ }
+ const compact=localStorage.radzen && !data[index][1]
+ if(compact)document.querySelector("thead tr").deleteCell(1)
+ let names=['CProjectName','CClientType','CVersion','CMinVersion','CReceiveVersion','CAssetBundleUrl','Config']
+ names.forEach((name,i)=>{
+  let row=comparison.insertRow()
+  row.insertCell();row.insertCell().textContent=name
+  if(!compact)row.insertCell().textContent=data[index][i]
+  row.insertCell().textContent=(i===1 && localStorage.mode==='wrong')?'labpc':working[i]
+  if(compact)for(const cell of [...row.cells].slice(1)){
+    let span=document.createElement('span')
+    span.className='rz-cell-data rz-text-truncate'
+    span.textContent=cell.textContent
+    cell.replaceChildren(span)
+  }
+ })
+}
+function save(){
+ if(why.value!=='QA')return bad()
+ localStorage.count=Number(localStorage.count||0)+1
+ if(localStorage.mode!=='lost'){data[index]=working;localStorage.rows=JSON.stringify(data)}
+ holder.innerHTML='';show()
+}
+show()
+</script></body></html>
